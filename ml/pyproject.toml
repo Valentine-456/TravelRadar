@@ -1,0 +1,20 @@
+[project]
+name = "travelradar-ml"
+version = "0.1.0"
+description = "Exploratory data analysis and ML experimentation notebooks for Nordic Travel Radar"
+requires-python = ">=3.12"
+dependencies = [
+    "ipykernel>=6.29",
+    "jupyterlab>=4.3",
+    "matplotlib>=3.9",
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "pyarrow>=18.0",
+    "river>=0.21",
+    "scikit-learn>=1.5",
+    "scipy>=1.14",
+    "seaborn>=0.13",
+]
+
+[tool.uv]
+package = false
