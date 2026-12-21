@@ -11,7 +11,7 @@ from conftest import frame, kafka_stream, write_kafka_batch
 from test_ais import report
 from test_opensky import vector
 from travelradar import hot
-from travelradar.sources import ais, opensky
+from travelradar.sources import ais, digitraffic_locations, entur, opensky, weather
 
 Row = namedtuple("Row", "bucket id data")
 
@@ -96,3 +96,41 @@ def test_hot_stream_end_to_end(spark, hdfs_root, tmp_path, monkeypatch, actual):
     assert set(planes) == {"000001", "000002"}
     assert set(planes["000001"]) == set(hot.FLIGHT_FIELDS)
     actual(f"planes:snap:{minute} -> {sorted(planes)}; fields {sorted(planes['000001'])}")
+
+
+def test_train_vehicle_weather_snapshot_rows(spark, actual):
+    """FT-RS-06: Train, Entur vehicle, and weather snapshots build valid Redis payloads
+    Objective: Finnish trains (1-min buckets), Norwegian Entur vehicles (5-min buckets), and Nordic weather (15-min buckets) produce one newest JSON record per key per bucket.
+    Steps: Parse sample records for digitraffic_locations, entur, and weather, then call train_snapshot_rows, vehicle_snapshot_rows, and weather_snapshot_rows.
+    Expected: 1 snapshot row per entity with all required hot-layer fields."""
+    ingest = datetime(2026, 11, 25, 12, 3, 10)
+    train_msg = json.dumps({
+        "trainNumber": 27, "departureDate": "2026-11-25", "timestamp": "2026-11-25T12:03:05Z",
+        "speed": 142.0, "accuracy": 5.0, "location": {"coordinates": [24.94, 60.17]},
+    })
+    entur_msg = json.dumps({
+        "vehicleId": "RUT:Vehicle:1001", "lastUpdated": "2026-11-25T12:03:00Z", "mode": "BUS",
+        "speed": 10.0, "bearing": 90.0, "delay": 240.0, "monitored": True, "inCongestion": False,
+        "vehicleStatus": "IN_PROGRESS", "location": {"latitude": 59.91, "longitude": 10.75},
+        "line": {"lineRef": "RUT:Line:31", "lineName": "Snaroya", "publicCode": "31"},
+        "serviceJourney": {"serviceJourneyId": "SJ1", "date": "2026-11-25"},
+        "operator": {"operatorRef": "RUT:Operator:1"}, "codespace": {"codespaceId": "RUT"},
+    })
+    weather_msg = json.dumps({
+        "latitude": 60.17, "longitude": 24.94,
+        "current": {"time": "2026-11-25T12:00", "temperature_2m": -2.5, "precipitation": 0.4,
+                    "rain": 0.0, "snowfall": 0.5, "wind_speed_10m": 18.0, "wind_gusts_10m": 25.0,
+                    "weather_code": 71, "cloud_cover": 90.0, "visibility": 4000.0},
+    })
+
+    t_rows = hot.train_snapshot_rows(digitraffic_locations.parse(frame(spark, [train_msg], ingest))).collect()
+    v_rows = hot.vehicle_snapshot_rows(entur.parse(frame(spark, [entur_msg], ingest))).collect()
+    w_rows = hot.weather_snapshot_rows(weather.parse(frame(spark, [weather_msg], ingest))).collect()
+
+    assert len(t_rows) == 1 and t_rows[0]["id"] == "2026-11-25_27"
+    assert set(json.loads(t_rows[0]["data"])) == set(hot.TRAIN_FIELDS)
+    assert len(v_rows) == 1 and v_rows[0]["id"] == "RUT:Vehicle:1001"
+    assert json.loads(v_rows[0]["data"])["delay_valid"] is True
+    assert len(w_rows) == 1 and w_rows[0]["id"] == "helsinki"
+    assert json.loads(w_rows[0]["data"])["temperature_c"] == -2.5
+    actual(f"trains={len(t_rows)}, vehicles={len(v_rows)}, weather={len(w_rows)}")

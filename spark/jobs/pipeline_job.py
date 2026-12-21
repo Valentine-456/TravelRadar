@@ -21,7 +21,13 @@ from travelradar import hot, sinks
 from travelradar.session import get_spark
 from travelradar.sources import ALL
 
-HOT_KINDS = {"opensky": "planes", "ais": "ships"}
+HOT_KINDS = {
+    "opensky": "planes",
+    "ais": "ships",
+    "digitraffic_locations": "trains",
+    "entur": "vehicles",
+    "weather": "weather",
+}
 
 
 def main() -> None:

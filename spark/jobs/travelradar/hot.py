@@ -1,6 +1,8 @@
-"""Speed layer -> Redis: time-bucketed snapshots of planes and ships for the map and its time slider.
+"""Speed layer -> Redis: time-bucketed snapshots of planes, ships, trains, transit vehicles,
+and weather for the map and its time slider.
 
-Layout per kind ("planes", "ships"), read by backend/src/backend/api/snapshots.py:
+Layout per kind ("planes", "ships", "trains", "vehicles", "weather"),
+read by backend/src/backend/api/snapshots.py:
     <kind>:snaps         sorted set of snapshot times (Unix seconds)
     <kind>:snap:<time>   hash, object id -> JSON, expires 24 h after the snapshot time
 """
@@ -17,14 +19,23 @@ from pyspark.sql.streaming import StreamingQuery
 from travelradar import config
 from travelradar.common import kafka_frame
 from travelradar.sinks import read_kafka, with_trigger
-from travelradar.sources import ais, opensky
+from travelradar.sources import ais, digitraffic_locations, entur, opensky, weather
 
 FLIGHT_BUCKET_SECONDS = 60
 SHIP_BUCKET_SECONDS = 5 * 60    # ships move slowly
+TRAIN_BUCKET_SECONDS = 60
+VEHICLE_BUCKET_SECONDS = 5 * 60 # ~4k Norwegian vehicles: 5-min buckets fit comfortably in 512 MB Redis
+WEATHER_BUCKET_SECONDS = 15 * 60
 
 FLIGHT_FIELDS = ["icao24", "callsign", "origin_country", "longitude", "latitude", "altitude",
                  "velocity", "true_track"]
 SHIP_FIELDS = ["mmsi", "ship_name", "latitude", "longitude", "speed_knots", "heading", "nav_status"]
+TRAIN_FIELDS = ["train_id", "train_number", "longitude", "latitude", "speed_kmh", "accuracy_m"]
+VEHICLE_FIELDS = ["vehicle_id", "mode", "operator", "line_public_code", "line_name",
+                  "latitude", "longitude", "speed_kmh", "bearing", "delay_s", "delay_valid",
+                  "vehicle_status"]
+WEATHER_FIELDS = ["location_id", "country", "latitude", "longitude", "temperature_c",
+                  "precipitation_mm", "snowfall_cm", "wind_speed_kmh", "weather_code"]
 
 
 def _bucket(ts_col: str, seconds: int):
@@ -47,6 +58,33 @@ def ship_snapshot_rows(cleaned: DataFrame) -> DataFrame:
             .groupBy("bucket", "mmsi")
             .agg(F.max_by(F.to_json(F.struct(*SHIP_FIELDS)), "event_time").alias("data"))
             .select("bucket", F.col("mmsi").cast("string").alias("id"), "data"))
+
+
+def train_snapshot_rows(cleaned: DataFrame) -> DataFrame:
+    """One row per (minute, Finnish train): the newest GPS fix received in that minute."""
+    return (cleaned
+            .withColumn("bucket", _bucket("ingest_time", TRAIN_BUCKET_SECONDS))
+            .groupBy("bucket", "train_id")
+            .agg(F.max_by(F.to_json(F.struct(*TRAIN_FIELDS)), "event_time").alias("data"))
+            .select("bucket", F.col("train_id").alias("id"), "data"))
+
+
+def vehicle_snapshot_rows(cleaned: DataFrame) -> DataFrame:
+    """One row per (5-minute bucket, Norwegian Entur vehicle): the newest update in that bucket."""
+    return (cleaned
+            .withColumn("bucket", _bucket("ingest_time", VEHICLE_BUCKET_SECONDS))
+            .groupBy("bucket", "vehicle_id")
+            .agg(F.max_by(F.to_json(F.struct(*VEHICLE_FIELDS)), "event_time").alias("data"))
+            .select("bucket", F.col("vehicle_id").alias("id"), "data"))
+
+
+def weather_snapshot_rows(cleaned: DataFrame) -> DataFrame:
+    """One row per (15-minute bucket, Nordic city): the newest observation in that bucket."""
+    return (cleaned
+            .withColumn("bucket", _bucket("ingest_time", WEATHER_BUCKET_SECONDS))
+            .groupBy("bucket", "location_id")
+            .agg(F.max_by(F.to_json(F.struct(*WEATHER_FIELDS)), "event_time").alias("data"))
+            .select("bucket", F.col("location_id").alias("id"), "data"))
 
 
 def write_snapshots(client: redis.Redis, kind: str, rows: Iterable,
@@ -89,8 +127,13 @@ def batch_writer(kind: str, to_rows, client_factory=None):
     return write_batch
 
 
-HOT = {"planes": (opensky.SOURCE, flight_snapshot_rows),
-       "ships": (ais.SOURCE, ship_snapshot_rows)}
+HOT = {
+    "planes": (opensky.SOURCE, flight_snapshot_rows),
+    "ships": (ais.SOURCE, ship_snapshot_rows),
+    "trains": (digitraffic_locations.SOURCE, train_snapshot_rows),
+    "vehicles": (entur.SOURCE, vehicle_snapshot_rows),
+    "weather": (weather.SOURCE, weather_snapshot_rows),
+}
 
 
 def start_hot(spark: SparkSession, kind: str, trigger: str | None = None,

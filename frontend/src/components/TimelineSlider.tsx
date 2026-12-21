@@ -1,6 +1,7 @@
 import { Button, Paper, Slider, Stack, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useFlightTimestamps } from '../api/flights'
+import { useTrainTimestamps } from '../api/trains'
 import { useTimeline } from '../store/timeline'
 
 function formatTime(timestamp: number | undefined) {
@@ -14,7 +15,9 @@ function formatTime(timestamp: number | undefined) {
 }
 
 export function TimelineSlider() {
-  const { data: timestamps = [] } = useFlightTimestamps()
+  const { data: flightTimestamps = [] } = useFlightTimestamps()
+  const { data: trainTimestamps = [] } = useTrainTimestamps()
+  const timestamps = flightTimestamps.length > 0 ? flightTimestamps : trainTimestamps
   const { selected, setSelected } = useTimeline()
   const [dragIndex, setDragIndex] = useState<number | null>(null)
 

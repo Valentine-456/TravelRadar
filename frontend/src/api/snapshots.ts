@@ -3,7 +3,7 @@ import type { FeatureCollection, Point } from 'geojson'
 
 export type Snapshot<P> = FeatureCollection<Point, P> & { time: number | null }
 
-export type SnapshotResource = 'flights' | 'ships'
+export type SnapshotResource = 'flights' | 'ships' | 'trains' | 'vehicles' | 'weather'
 
 const REFRESH_MS = 30_000
 
