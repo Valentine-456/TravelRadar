@@ -199,7 +199,7 @@
           }
         },
         "style": {},
-        "schedulingPeriod": "30 sec",
+        "schedulingPeriod": "1 sec",
         "schedulingStrategy": "TIMER_DRIVEN",
         "executionNode": "ALL",
         "penaltyDuration": "30 sec",
@@ -264,7 +264,7 @@
           }
         },
         "style": {},
-        "schedulingPeriod": "30 sec",
+        "schedulingPeriod": "1 sec",
         "schedulingStrategy": "TIMER_DRIVEN",
         "executionNode": "ALL",
         "penaltyDuration": "30 sec",

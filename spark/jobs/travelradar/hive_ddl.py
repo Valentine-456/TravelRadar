@@ -35,6 +35,14 @@ VIEW_COLUMNS = {
                          ("p50_delay_min", "int"), ("p90_delay_min", "int"),
                          ("late_share", "double"), ("min_delay_min", "int"),
                          ("max_delay_min", "int")],
+    # written by score_delay_job.py, not by batch_views_job.py
+    "delay_predictions": [("train_id", "string"), ("train_number", "int"), ("train_category", "string"),
+                          ("origin_station", "string"), ("target_station", "string"), ("horizon_k", "int"),
+                          ("target_scheduled_time", "timestamp"), ("origin_delay_min", "int"),
+                          ("target_latitude", "double"), ("target_longitude", "double"),
+                          ("prediction_time", "timestamp"), ("predicted_delay_min", "double"),
+                          ("late_probability", "double"), ("late_alert", "boolean"),
+                          ("scored_at", "timestamp")],
 }
 
 # batch backfills reuse the schema of the corresponding live table

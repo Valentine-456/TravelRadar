@@ -88,6 +88,8 @@ def hdfs_root(tmp_path, monkeypatch) -> Path:
     monkeypatch.setattr(config, "CLEANED_ROOT", f"{root}/cleaned")
     monkeypatch.setattr(config, "BATCH_ROOT", f"{root}/batch")
     monkeypatch.setattr(config, "VIEWS_ROOT", f"{root}/views")
+    monkeypatch.setattr(config, "FEATURES_ROOT", f"{root}/features")
+    monkeypatch.setattr(config, "MODELS_ROOT", f"{root}/models")
     monkeypatch.setattr(config, "CHECKPOINT_ROOT", f"{root}/checkpoints")
     return tmp_path
 

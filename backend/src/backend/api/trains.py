@@ -16,6 +16,7 @@ def to_feature(train: dict[str, Any]) -> dict[str, Any]:
         "trainNumber": train["train_number"],
         "speed": round(train.get("speed_kmh") or 0),
         "accuracy": train.get("accuracy_m"),
+        "seenAt": train.get("event_time"),
     })
 
 

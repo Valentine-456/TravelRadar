@@ -1,4 +1,7 @@
-# MS2 deliverables (generated PDFs, screenshots) and AI-usage screenshots: kept out of git
-deliverables/
+# MS2 deliverables and AI-usage screenshots are kept out of git; the MS3 PDFs and their build script are tracked
+deliverables/*
+!deliverables/MS3/
+deliverables/MS3/*.html
+**/__pycache__/
 ss/
 **/.DS_Store

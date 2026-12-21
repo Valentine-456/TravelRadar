@@ -13,6 +13,8 @@ PySpark jobs for TravelRadar. This folder is mounted into the Spark containers a
 | `pipeline_job.py` | streaming | every source: Kafka → raw archive + cleaned archive on HDFS (10 min); OpenSky/AIS also → Redis snapshots (10 s) |
 | `backfill_job.py` | batch | history: `rail` (Digitraffic archive, per day) and `weather` (Open-Meteo archive) → HDFS `batch/` |
 | `batch_views_job.py` | batch | views from HDFS: `source_volume_daily`, `quality_daily`, `consistency_daily`, `rail_delay_daily` |
+| `score_delay_job.py` | batch | delay predictions for running trains; every run is kept in `views/delay_predictions` |
+| `live_accuracy_job.py` | batch | compares stored predictions with the measured arrivals |
 | `hdfs_smoke_write.py` | check | writes and reads 10 rows on HDFS |
 
 ```bash
@@ -25,7 +27,7 @@ PySpark jobs for TravelRadar. This folder is mounted into the Spark containers a
 
 `submit.sh` forwards these environment variables to the driver and executors:
 `TRAVELRADAR_ROOT` (HDFS root, default `hdfs://namenode:9000/travelradar`), `ARCHIVE_TRIGGER`
-(e.g. `600` seconds or `availableNow`), `HOT_TRIGGER`, `TOPIC_PREFIX`, `REDIS_PREFIX` (the last two
+(e.g. `600` seconds or `availableNow`), `TRAIN_ARCHIVE_TRIGGER` (cleaned train arrivals, default 2 minutes), `HOT_TRIGGER`, `TOPIC_PREFIX`, `REDIS_PREFIX` (the last two
 isolate the integration test). `DRIVER_MEMORY`, `EXECUTOR_MEMORY` and `CORES` size the application.
 
 ## Code layout (`jobs/travelradar/`)

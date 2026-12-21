@@ -283,3 +283,26 @@ COMMENT 'gold: batch view'
 PARTITIONED BY (`dt` STRING)
 STORED AS PARQUET
 LOCATION 'hdfs://namenode:9000/travelradar/views/rail_delay_daily';
+
+DROP TABLE IF EXISTS delay_predictions;
+CREATE EXTERNAL TABLE delay_predictions (
+  `train_id` STRING,
+  `train_number` INT,
+  `train_category` STRING,
+  `origin_station` STRING,
+  `target_station` STRING,
+  `horizon_k` INT,
+  `target_scheduled_time` TIMESTAMP,
+  `origin_delay_min` INT,
+  `target_latitude` DOUBLE,
+  `target_longitude` DOUBLE,
+  `prediction_time` TIMESTAMP,
+  `predicted_delay_min` DOUBLE,
+  `late_probability` DOUBLE,
+  `late_alert` BOOLEAN,
+  `scored_at` TIMESTAMP
+)
+COMMENT 'gold: batch view'
+PARTITIONED BY (`dt` STRING)
+STORED AS PARQUET
+LOCATION 'hdfs://namenode:9000/travelradar/views/delay_predictions';

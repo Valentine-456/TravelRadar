@@ -19,6 +19,9 @@ def to_feature(obs: dict[str, Any]) -> dict[str, Any]:
         "snowfallCm": obs.get("snowfall_cm"),
         "windSpeedKmh": obs.get("wind_speed_kmh"),
         "weatherCode": obs.get("weather_code"),
+        "windGustKmh": obs.get("wind_gust_kmh"),
+        "cloudCoverPct": obs.get("cloud_cover_pct"),
+        "seenAt": obs.get("event_time"),
     })
 
 

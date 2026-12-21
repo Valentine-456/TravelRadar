@@ -9,11 +9,14 @@ import {
 } from '@mui/material'
 import { useLayers, type LayerKey } from '../store/layers'
 
+/** Coloured by delay on the map, see the legend below. */
+const BY_DELAY = 'linear-gradient(90deg, #51cf66 33%, #fcc419 33% 66%, #ff6b6b 66%)'
+
 const layerMeta: { key: LayerKey; label: string; color: string }[] = [
-  { key: 'flights', label: 'Flights (OpenSky)', color: '#ffffff' },
+  { key: 'flights', label: 'Flights (OpenSky)', color: '#ffd43b' },
   { key: 'ships', label: 'Ships (AIS)', color: '#38d9a9' },
-  { key: 'trains', label: 'FI Trains (Digitraffic)', color: '#ff922b' },
-  { key: 'vehicles', label: 'NO Transit (Entur)', color: '#51cf66' },
+  { key: 'trains', label: 'FI Trains (Digitraffic)', color: BY_DELAY },
+  { key: 'vehicles', label: 'NO Transit (Entur)', color: BY_DELAY },
   { key: 'weather', label: 'Weather (12 cities)', color: '#339af0' },
   { key: 'heatmap', label: 'NO Delay Heatmap', color: '#ff6b6b' },
 ]
@@ -33,7 +36,7 @@ export function ControlsPanel() {
             control={<Switch size="small" checked={visible[key]} onChange={() => toggle(key)} />}
             label={
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: color }} />
+                <Box sx={{ width: 9, height: 9, borderRadius: '50%', background: color }} />
                 <Typography variant="body2">{label}</Typography>
               </Stack>
             }
@@ -44,7 +47,7 @@ export function ControlsPanel() {
       <Divider sx={{ my: 1.5 }} />
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-        NO Transit delay color
+        Delay (FI trains, NO transit)
       </Typography>
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap' }}>
         {[

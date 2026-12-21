@@ -8,6 +8,11 @@ export type PlaneProps = {
   track: number
   altitude: number
   velocity: number
+  country?: string | null
+  verticalRate?: number | null
+  onGround?: boolean | null
+  squawk?: string | null
+  seenAt?: string | null
 }
 
 export type Planes = FeatureCollection<Point, PlaneProps>

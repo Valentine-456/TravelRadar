@@ -10,6 +10,8 @@ RAW_PATH = f"{HDFS_ROOT}/raw/events"            # bronze: every Kafka record, pa
 CLEANED_ROOT = f"{HDFS_ROOT}/cleaned"           # silver: one folder per table, partitioned by dt
 BATCH_ROOT = f"{HDFS_ROOT}/batch"               # history backfills (same schemas as raw / cleaned)
 VIEWS_ROOT = f"{HDFS_ROOT}/views"               # gold: batch views
+FEATURES_ROOT = f"{HDFS_ROOT}/features"         # ML feature tables built by features_job.py
+MODELS_ROOT = f"{HDFS_ROOT}/models"             # trained Spark ML pipelines
 CHECKPOINT_ROOT = f"{HDFS_ROOT}/checkpoints"
 
 # Namespacing for the end-to-end integration test: it reads `it.opensky` etc. and writes
@@ -25,6 +27,8 @@ def _interval(value: str) -> str:
 
 
 ARCHIVE_TRIGGER = _interval(os.environ.get("ARCHIVE_TRIGGER", "10 minutes"))
+# Train arrivals are the input of the delay predictions, so this one cleaned table is written more often.
+TRAIN_ARCHIVE_TRIGGER = _interval(os.environ.get("TRAIN_ARCHIVE_TRIGGER", "2 minutes"))
 HOT_TRIGGER = _interval(os.environ.get("HOT_TRIGGER", "10 seconds"))
 MAX_OFFSETS_PER_TRIGGER = int(os.environ.get("MAX_OFFSETS_PER_TRIGGER", "200000"))
 

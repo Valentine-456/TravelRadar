@@ -28,14 +28,16 @@ VEHICLE_BUCKET_SECONDS = 5 * 60 # ~4k Norwegian vehicles: 5-min buckets fit comf
 WEATHER_BUCKET_SECONDS = 15 * 60
 
 FLIGHT_FIELDS = ["icao24", "callsign", "origin_country", "longitude", "latitude", "altitude",
-                 "velocity", "true_track"]
-SHIP_FIELDS = ["mmsi", "ship_name", "latitude", "longitude", "speed_knots", "heading", "nav_status"]
-TRAIN_FIELDS = ["train_id", "train_number", "longitude", "latitude", "speed_kmh", "accuracy_m"]
+                 "velocity", "true_track", "vertical_rate", "on_ground", "squawk", "event_time"]
+SHIP_FIELDS = ["mmsi", "ship_name", "latitude", "longitude", "speed_knots", "heading", "nav_status",
+               "course", "event_time"]
+TRAIN_FIELDS = ["train_id", "train_number", "longitude", "latitude", "speed_kmh", "accuracy_m", "event_time"]
 VEHICLE_FIELDS = ["vehicle_id", "mode", "operator", "line_public_code", "line_name",
                   "latitude", "longitude", "speed_kmh", "bearing", "delay_s", "delay_valid",
-                  "vehicle_status"]
+                  "vehicle_status", "occupancy", "in_congestion", "event_time"]
 WEATHER_FIELDS = ["location_id", "country", "latitude", "longitude", "temperature_c",
-                  "precipitation_mm", "snowfall_cm", "wind_speed_kmh", "weather_code"]
+                  "precipitation_mm", "snowfall_cm", "wind_speed_kmh", "weather_code",
+                  "wind_gust_kmh", "cloud_cover_pct", "event_time"]
 
 
 def _bucket(ts_col: str, seconds: int):

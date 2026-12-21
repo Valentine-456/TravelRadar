@@ -40,19 +40,20 @@ def timestamps(r: redis.Redis, kind: str) -> Timestamps:
     return Timestamps(timestamps=[int(t) for t in r.zrange(f"{kind}:snaps", 0, -1)])
 
 
-def latest(r: redis.Redis, kind: str, to_feature: ToFeature) -> dict[str, Any]:
-    found = r.zrange(f"{kind}:snaps", -1, -1)
-    return _collection(r, kind, int(found[0]) if found else None, to_feature)
+def latest(r: redis.Redis, kind: str, to_feature: ToFeature, overlap: int = 0) -> dict[str, Any]:
+    return at(r, kind, "+inf", to_feature, overlap)
 
 
-def at(r: redis.Redis, kind: str, timestamp: int, to_feature: ToFeature) -> dict[str, Any]:
-    """The snapshot at `timestamp`, or the closest earlier one."""
-    found = r.zrevrangebyscore(f"{kind}:snaps", timestamp, "-inf", start=0, num=1)
-    return _collection(r, kind, int(found[0]) if found else None, to_feature)
+def at(r: redis.Redis, kind: str, timestamp: int | str, to_feature: ToFeature, overlap: int = 0) -> dict[str, Any]:
+    """The snapshot at `timestamp`, or the closest earlier one.
 
-
-def _collection(r: redis.Redis, kind: str, ts: int | None, to_feature: ToFeature) -> dict[str, Any]:
-    features = []
-    if ts is not None:
-        features = [to_feature(json.loads(raw)) for raw in r.hvals(f"{kind}:snap:{ts}")]
-    return {"type": "FeatureCollection", "time": ts, "features": features}
+    A snapshot that has just started holds only the objects seen so far. With `overlap` seconds, objects
+    missing from it are filled in from the snapshot before, if that one is at most `overlap` older."""
+    found = [int(t) for t in r.zrevrangebyscore(f"{kind}:snaps", timestamp, "-inf", start=0, num=2)]
+    if not found:
+        return {"type": "FeatureCollection", "time": None, "features": []}
+    objects = r.hgetall(f"{kind}:snap:{found[0]}")
+    if len(found) == 2 and found[0] - found[1] <= overlap:
+        objects = r.hgetall(f"{kind}:snap:{found[1]}") | objects
+    return {"type": "FeatureCollection", "time": found[0],
+            "features": [to_feature(json.loads(raw)) for raw in objects.values()]}

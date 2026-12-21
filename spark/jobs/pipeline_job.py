@@ -3,7 +3,7 @@
 Per source (see travelradar/sources):
     raw_<source>        Kafka -> HDFS raw/events/topic=<topic>/dt=...      (bronze, 10 min)
     cleaned_<table>     Kafka -> parse, validate, de-duplicate -> HDFS cleaned/<table>/dt=...
-                                                                             (silver, 10 min)
+                                                                             (silver, 10 min; train arrivals 2 min)
 and for the map:
     hot_planes          opensky -> Redis planes:*   (10 s)
     hot_ships           ais     -> Redis ships:*    (10 s)

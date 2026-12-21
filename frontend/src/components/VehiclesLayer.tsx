@@ -14,6 +14,9 @@ export type VehicleProps = {
   delayMin: number | null
   delayValid: boolean
   status: string | null
+  occupancy?: string | null
+  inCongestion?: boolean | null
+  seenAt?: string | null
 }
 
 export type Vehicles = FeatureCollection<Point, VehicleProps>

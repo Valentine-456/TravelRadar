@@ -26,6 +26,9 @@ def to_feature(vehicle: dict[str, Any]) -> dict[str, Any]:
         "delayMin": delay_min,
         "delayValid": delay_valid,
         "status": vehicle.get("vehicle_status"),
+        "occupancy": vehicle.get("occupancy"),
+        "inCongestion": vehicle.get("in_congestion"),
+        "seenAt": vehicle.get("event_time"),
     })
 
 

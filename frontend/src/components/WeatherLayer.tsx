@@ -10,6 +10,9 @@ export type WeatherProps = {
   snowfallCm: number | null
   windSpeedKmh: number | null
   weatherCode: number | null
+  windGustKmh?: number | null
+  cloudCoverPct?: number | null
+  seenAt?: string | null
 }
 
 export type Weather = FeatureCollection<Point, WeatherProps>

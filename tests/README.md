@@ -8,6 +8,7 @@
 | Suite | Where | Needs | What |
 | --- | --- | --- | --- |
 | Spark unit | `spark/tests/` (`spark/test.sh`) | Docker only | parsers of all 6 sources, Redis hot path, HDFS archive (exactly-once restart), quality engine, backfills, batch views, Hive DDL |
+| ML | `ml/tests/` (`uv run pytest`) | nothing | online learning with delayed labels, anomaly features, injection, detectors |
 | Backend API | `backend/tests/` (`uv run pytest`) | nothing | REST endpoints against an in-memory Redis |
 | NiFi flows | `tests/test_nifi_flows.py` | nothing | topic wiring, retry on failure, API limits, bounding boxes, secrets, self-contained flows |
 | Integration | `tests/test_integration.py` (`-m integration`) | running stack | Kafka, HDFS, Hive, NiFi, live ingestion, pipeline, Redis, isolated end-to-end replay |
@@ -24,4 +25,4 @@ PASS/FAIL/SKIPPED), the input for the test document.
 
 IDs: `FT-` functional, `QT-` quality, `IT-` integration; then the area (`OS` OpenSky, `AIS`, `TR`/`TL`
 trains, `EN` Entur, `WE` weather, `RS` Redis, `AR` archive, `BF` backfill, `BV` batch views,
-`QC` quality engine, `HV` Hive, `API`, `NF` NiFi).
+`QC` quality engine, `FE` features, `ML` offline models, `SC` scoring, `ON` online models, `AN` anomalies, `HV` Hive, `API`, `NF` NiFi).

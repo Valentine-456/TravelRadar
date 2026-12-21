@@ -4,3 +4,46 @@ body,
   height: 100%;
   margin: 0;
 }
+
+.detail-popup .mapboxgl-popup-content {
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #141a22;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+.detail-popup .mapboxgl-popup-close-button {
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 18px;
+  line-height: 1;
+  color: #adb5bd;
+}
+.detail-popup .mapboxgl-popup-close-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.detail-popup.mapboxgl-popup-anchor-bottom .mapboxgl-popup-tip,
+.detail-popup.mapboxgl-popup-anchor-bottom-left .mapboxgl-popup-tip,
+.detail-popup.mapboxgl-popup-anchor-bottom-right .mapboxgl-popup-tip {
+  border-top-color: #141a22;
+}
+.detail-popup.mapboxgl-popup-anchor-top .mapboxgl-popup-tip,
+.detail-popup.mapboxgl-popup-anchor-top-left .mapboxgl-popup-tip,
+.detail-popup.mapboxgl-popup-anchor-top-right .mapboxgl-popup-tip {
+  border-bottom-color: #141a22;
+}
+.detail-popup.mapboxgl-popup-anchor-left .mapboxgl-popup-tip {
+  border-right-color: #141a22;
+}
+.detail-popup.mapboxgl-popup-anchor-right .mapboxgl-popup-tip {
+  border-left-color: #141a22;
+}
+
+/* above the side panels */
+.detail-popup {
+  z-index: 2;
+}

@@ -8,6 +8,8 @@ export type ShipProps = {
   speed: number
   heading: number | null
   navStatus: number | null
+  course?: number | null
+  seenAt?: string | null
 }
 
 export type Ships = FeatureCollection<Point, ShipProps>

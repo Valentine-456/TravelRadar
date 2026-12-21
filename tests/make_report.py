@@ -2,7 +2,7 @@
 
     python3 tests/make_report.py      # after ./run_tests.sh; writes tests/reports/test_cases.{md,csv}
 
-Sources: spark/tests/reports/spark.xml, tests/reports/backend.xml, tests/reports/repo.xml and
+Sources: spark/tests/reports/spark.xml, tests/reports/ml.xml, tests/reports/backend.xml, tests/reports/repo.xml and
 tests/reports/integration.xml. Each test's docstring is "<ID>: <title>" followed by Objective:,
 Steps: and Expected: lines; the observed result is the `actual` property the test recorded.
 """
@@ -17,6 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 REPORTS = {
     "Spark (unit, in the cluster image)": REPO / "spark/tests/reports/spark.xml",
+    "ML (online learning, anomaly detection)": REPO / "tests/reports/ml.xml",
     "Backend API": REPO / "tests/reports/backend.xml",
     "NiFi flow definitions": REPO / "tests/reports/repo.xml",
     "Integration (running stack)": REPO / "tests/reports/integration.xml",

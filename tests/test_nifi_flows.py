@@ -63,6 +63,26 @@ def test_no_silent_data_loss(actual):
     actual(f"{len(list(by_type('PublishKafka')))} publishers retry on failure")
 
 
+def test_large_responses_need_no_schema_inference(actual):
+    """FT-NF-08: The Entur reader has an explicit schema
+    Objective: Entur returns all vehicles in one 2 MB response. NiFi infers a schema by reading ahead and rewinding at most 1 MB, so inference made every batch fail without an error message (found in the live test of 21 Dec 2026).
+    Steps: Read the schema settings of the Entur JSON reader and compare its fields with the fields of the GraphQL query.
+    Expected: schema access is "schema-text-property" and the schema has every queried field."""
+    flow = FLOWS["Entur"]["flowContents"]
+    reader = next(s for s in flow["controllerServices"] if s["type"].endswith("JsonTreeReader"))["properties"]
+    assert reader["schema-access-strategy"] == "schema-text-property"
+    query = next(p for p in flow["processors"] if p["type"].endswith("GenerateFlowFile"))["properties"]["generate-ff-custom-text"]
+    queried = set(re.findall(r"\w+", json.loads(query)["query"])) - {"vehicles"}
+
+    def names(fields):
+        for f in fields:
+            yield f["name"]
+            if isinstance(f["type"][1], dict):
+                yield from names(f["type"][1]["fields"])
+    assert set(names(json.loads(reader["schema-text"])["fields"])) == queried
+    actual(f"explicit schema with all {len(queried)} queried fields")
+
+
 def test_polling_within_api_limits(actual):
     """FT-NF-03: Polling intervals respect the API limits
     Objective: OpenSky allows 4,000 credits/day at 4 credits per Nordic call (>= 86.4 s between calls); Entur and Open-Meteo are polled at the rates assumed in the report.

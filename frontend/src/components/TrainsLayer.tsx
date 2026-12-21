@@ -1,12 +1,28 @@
 import type { FeatureCollection, Point } from 'geojson'
 import { Layer, Source } from 'react-map-gl/mapbox'
+import type { Prediction } from '../api/delays'
+import { DELAY_COLORS } from '../format'
 import { useMapIcon } from './useMapIcon'
 
 export type TrainProps = {
   trainId: string
   trainNumber: number
-  speed: number
-  accuracy: number | null
+  speed: number | null
+  accuracy?: number | null
+  seenAt?: string | null
+  /** Time shown on the map (Unix seconds). */
+  shownAt?: number
+  /** From our scoring job; missing for cargo trains and trains without a recent arrival. */
+  delayMin?: number | null
+  category?: string
+  trainType?: string | null
+  commuterLine?: string | null
+  lastStation?: string
+  predictions?: Prediction[]
+  madeAt?: number | null
+  /** Set in the future part of the slider, where the position is an estimate. */
+  forecast?: boolean
+  nextStation?: string
 }
 
 export type Trains = FeatureCollection<Point, TrainProps>
@@ -26,15 +42,21 @@ export function TrainsLayer({ data, visible = true }: { data: Trains; visible?: 
         layout={{
           visibility: visible ? 'visible' : 'none',
           'icon-image': 'train',
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.28, 9, 0.65],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.36, 9, 0.7],
           'icon-allow-overlap': true,
           'text-field': ['step', ['zoom'], '', 7, ['concat', 'FI ', ['to-string', ['get', 'trainNumber']]]],
           'text-size': 10,
           'text-offset': [0, 1.5],
         }}
         paint={{
-          'icon-color': '#ff922b',
-          'text-color': '#ffd8a8',
+          'icon-color': [
+            'case',
+            ['==', ['typeof', ['get', 'delayMin']], 'number'],
+            ['step', ['get', 'delayMin'], DELAY_COLORS.onTime, 1, DELAY_COLORS.slight, 3, DELAY_COLORS.late],
+            DELAY_COLORS.unknown,
+          ],
+          'icon-opacity': ['case', ['==', ['get', 'forecast'], true], 0.85, 1],
+          'text-color': '#ffffff',
           'text-halo-color': '#000000',
           'text-halo-width': 1,
         }}

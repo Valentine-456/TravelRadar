@@ -7,6 +7,7 @@ set -u
 cd "$(dirname "$0")"
 status=0
 echo "== Spark unit tests (Spark image)";      spark/test.sh || status=1
+echo "== ML tests (online learning, anomalies)"; (cd ml && uv run pytest) || status=1
 echo "== Backend API tests";                   (cd backend && uv run pytest) || status=1
 echo "== NiFi flow definition tests";          (cd tests && uv run pytest) || status=1
 if [ "${1:-}" = "--integration" ]; then

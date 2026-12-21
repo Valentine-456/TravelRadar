@@ -19,7 +19,7 @@ fi
 # Forward pipeline settings (see jobs/travelradar/config.py) to the driver and the executors.
 env_flags=""
 conf_flags=""
-for var in TRAVELRADAR_ROOT TOPIC_PREFIX REDIS_PREFIX ARCHIVE_TRIGGER HOT_TRIGGER; do
+for var in TRAVELRADAR_ROOT TOPIC_PREFIX REDIS_PREFIX ARCHIVE_TRIGGER TRAIN_ARCHIVE_TRIGGER HOT_TRIGGER; do
   val=$(printenv "$var" || true)
   if [ -n "$val" ]; then
     env_flags="$env_flags -e $var=$val"

@@ -16,7 +16,7 @@ export function StatTile({ label, value, delta }: Props) {
         {value}
       </Typography>
       {delta && (
-        <Typography variant="caption" color={delta.startsWith('-') ? 'error.main' : 'success.main'}>
+        <Typography variant="caption" color="text.secondary">
           {delta}
         </Typography>
       )}

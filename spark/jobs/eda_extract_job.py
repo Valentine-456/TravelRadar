@@ -12,12 +12,13 @@ from travelradar import config
 from travelradar.session import get_spark
 
 OUT_DIR = Path("/opt/spark/ml_data")
-SAMPLE_ROWS = 200_000
+SAMPLE_ROWS = 4_000_000    # full 60-day history; larger tables keep their most recent whole days
 
 
 def _tables() -> dict[str, tuple[str, str]]:
     return {
         "train_stop_events_history": ("batch", f"{config.BATCH_ROOT}/train_stop_events_history"),
+        "delay_pairs": ("features", f"{config.FEATURES_ROOT}/delay_pairs"),
         "weather_history": ("batch", f"{config.BATCH_ROOT}/weather_history"),
         "train_stop_events": ("cleaned", config.cleaned_path("train_stop_events")),
         "train_positions": ("cleaned", config.cleaned_path("train_positions")),

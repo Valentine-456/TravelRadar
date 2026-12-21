@@ -2,7 +2,7 @@
 
     ./submit.sh backfill_job.py rail --days 60                       # last 60 complete days
     ./submit.sh backfill_job.py rail --start 2026-10-01 --end 2026-10-31
-    ./submit.sh backfill_job.py weather --start 2025-01-01 --end 2026-11-24
+    ./submit.sh backfill_job.py weather --days 720
 
 rail     Digitraffic archive, one request per day (https://rata.digitraffic.fi/api/v1/trains/<date>),
          final state of every train of that day.

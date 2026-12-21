@@ -8,6 +8,7 @@ from backend.api.snapshots import RedisDep, Timestamps
 router = APIRouter(prefix="/flights")
 
 KIND = "planes"
+OVERLAP = 60      # seconds, one snapshot length (spark/jobs/travelradar/hot.py)
 
 
 def to_feature(plane: dict[str, Any]) -> dict[str, Any]:
@@ -18,6 +19,10 @@ def to_feature(plane: dict[str, Any]) -> dict[str, Any]:
         "track": plane.get("true_track", 0),
         "altitude": round(plane.get("altitude") or 0),
         "velocity": round(plane.get("velocity") or 0),
+        "verticalRate": plane.get("vertical_rate"),
+        "onGround": plane.get("on_ground"),
+        "squawk": plane.get("squawk"),
+        "seenAt": plane.get("event_time"),
     })
 
 
@@ -28,9 +33,9 @@ def get_timestamps(r: RedisDep) -> Timestamps:
 
 @router.get("/latest")
 def get_latest(r: RedisDep) -> dict[str, Any]:
-    return snapshots.latest(r, KIND, to_feature)
+    return snapshots.latest(r, KIND, to_feature, OVERLAP)
 
 
 @router.get("/{timestamp}")
 def get_at(timestamp: int, r: RedisDep) -> dict[str, Any]:
-    return snapshots.at(r, KIND, timestamp, to_feature)
+    return snapshots.at(r, KIND, timestamp, to_feature, OVERLAP)

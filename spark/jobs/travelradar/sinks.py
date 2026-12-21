@@ -2,7 +2,8 @@
 
 Both use Spark's Parquet file sink: together with the checkpoint on HDFS it writes every Kafka
 record exactly once, also after a crash or restart. They run on a 10-minute trigger so each
-micro-batch produces a few reasonably sized files instead of thousands of tiny ones.
+micro-batch produces a few reasonably sized files instead of thousands of tiny ones. The cleaned train
+arrivals are the exception (2 minutes): the delay predictions start from them.
 
 The `start_*` functions take an optional `kafka_df` so the unit tests can feed the very same
 queries from a file stream instead of Kafka.
@@ -71,9 +72,13 @@ def start_raw_archive(spark: SparkSession, source: Source, trigger: str | None =
                          raw_path(source.topic), ["dt"], trigger or config.ARCHIVE_TRIGGER)
 
 
+def cleaned_trigger(source: Source) -> str:
+    return config.TRAIN_ARCHIVE_TRIGGER if source.table == "train_stop_events" else config.ARCHIVE_TRIGGER
+
+
 def start_cleaned_archive(spark: SparkSession, source: Source, trigger: str | None = None,
                           kafka_df: DataFrame | None = None) -> StreamingQuery:
     kafka_df = kafka_df if kafka_df is not None else read_kafka(spark, [source.topic])
     return _parquet_sink(cleaned_frame(source, kafka_frame(kafka_df)), f"cleaned_{source.table}",
                          config.cleaned_path(source.table), ["dt"],
-                         trigger or config.ARCHIVE_TRIGGER)
+                         trigger or cleaned_trigger(source))
