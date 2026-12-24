@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "cassandra-driver>=3.29",
     "fastapi[standard]>=0.165.0",
     "pydantic-settings>=2.16.3",
     "redis>=8.1.0",

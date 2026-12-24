@@ -8,6 +8,7 @@ import WbCloudyIcon from '@mui/icons-material/WbCloudy'
 import { Box, Divider, Stack, Typography } from '@mui/material'
 import type { ReactNode } from 'react'
 import type { Prediction } from '../api/delays'
+import { useTrainHistory } from '../api/history'
 import { navStatusLabel } from '../api/ships'
 import stationNames from '../data/stationsFi.json'
 import { compass, delayColor, delayText, flagState, FORECAST_COLOR, sentence, weatherLabel } from '../format'
@@ -94,7 +95,7 @@ function Predictions({ stops }: { stops: Prediction[] }) {
       <Typography variant="caption" sx={{ color: FORECAST_COLOR, fontWeight: 700 }}>
         Our prediction
       </Typography>
-      <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, '& td, & th': { py: 0.4, textAlign: 'right' }, '& :is(td, th):first-of-type': { textAlign: 'left' }, '& th': { color: 'text.secondary', fontWeight: 400, fontSize: 11 } }}>
+      <Box component="table" sx={TABLE_SX}>
         <thead>
           <tr>
             <th>Stop</th>
@@ -114,6 +115,50 @@ function Predictions({ stops }: { stops: Prediction[] }) {
                 {delayText(s.delay)}
               </Box>
               <td>{Math.round(s.lateProbability * 100)} %</td>
+            </tr>
+          ))}
+        </tbody>
+      </Box>
+    </Box>
+  )
+}
+
+const TABLE_SX = {
+  width: '100%',
+  borderCollapse: 'collapse',
+  fontSize: 12.5,
+  '& td, & th': { py: 0.4, textAlign: 'right' },
+  '& :is(td, th):first-of-type': { textAlign: 'left' },
+  '& th': { color: 'text.secondary', fontWeight: 400, fontSize: 11 },
+} as const
+
+function EarlierRuns({ trainNumber }: { trainNumber: number }) {
+  const { data: runs } = useTrainHistory(trainNumber)
+  if (!runs?.length) return null
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <Box sx={{ px: 1.5, pb: 1 }}>
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+        Earlier runs
+      </Typography>
+      <Box component="table" sx={TABLE_SX}>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th title="Arrivals at least 3 minutes late">Late stops</th>
+            <th>Mean</th>
+            <th title="Delay at the last measured arrival">At last stop</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.date} title={`${station(r.firstStation)} to ${station(r.lastStation)}, ${r.arrivals} measured arrivals`}>
+              <td>{day(r.date)}</td>
+              <td>{`${r.lateArrivals} of ${r.arrivals}`}</td>
+              <td>{delayText(Math.round(r.meanDelay))}</td>
+              <Box component="td" sx={{ color: delayColor(r.finalDelay), fontWeight: 600 }}>
+                {delayText(r.finalDelay)}
+              </Box>
             </tr>
           ))}
         </tbody>
@@ -153,6 +198,7 @@ function TrainCard({ p }: { p: TrainProps }) {
       }
     >
       {stops.length > 0 && <Predictions stops={stops} />}
+      <EarlierRuns trainNumber={p.trainNumber} />
     </Card>
   )
 }

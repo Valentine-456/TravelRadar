@@ -10,8 +10,9 @@ anything later than the prediction time (test QT-FE-03), so the placeholders can
 
 Redis: delays:snap:<time> (one JSON per train, same layout as the other snapshots), served by
 /api/delays. HDFS: views/delay_predictions/dt=*, every run is kept (scored_at tells them apart), so
-live_accuracy_job.py can compare them with the real arrivals later. With --as-of the true delays are known, and the job
-prints the error of the scores.
+live_accuracy_job.py can compare them with the real arrivals later. Cassandra: the same rows in
+delay_predictions, one partition per day. With --as-of the true delays are known, and the job prints
+the error of the scores.
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from pyspark.sql import functions as F
 from pyspark.sql.types import (BooleanType, DoubleType, IntegerType, StringType, StructField, StructType,
                                TimestampType)
 
-from travelradar import config, features, hot
+from travelradar import config, features, hot, serving
 from travelradar.session import get_spark
 
 SCORES = StructType([StructField(n, t) for n, t in [
@@ -117,7 +118,8 @@ def load_models(spark: SparkSession) -> dict:
     return joblib.load(io.BytesIO(content))
 
 
-def run(spark: SparkSession, bundle: dict, now: datetime, replay: bool = False, to_redis: bool = True) -> None:
+def run(spark: SparkSession, bundle: dict, now: datetime, replay: bool = False, to_redis: bool = True,
+        to_cassandra: bool = True) -> None:
     first_day = (now - timedelta(days=features.HISTORY_DAYS + 1)).date().isoformat()
     window = F.col("dt").between(first_day, now.date().isoformat())
     history = spark.read.parquet(f"{config.BATCH_ROOT}/train_stop_events_history").where(window)
@@ -140,6 +142,9 @@ def run(spark: SparkSession, bundle: dict, now: datetime, replay: bool = False, 
         if not replay:
             hot.trim_snapshots(client, kind)
         print(f"redis: {n} trains", flush=True)
+    if to_cassandra:
+        serving.write(serving.prediction_rows(scores), "delay_predictions")
+        print("cassandra: delay_predictions written", flush=True)
     if replay:
         # the realised delay of the same stop; a stop is identified by train, station and scheduled time
         truth = features.arrivals(history).select("train_id", F.col("station").alias("target_station"),
@@ -156,6 +161,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--as-of", nargs="+", help="UTC time to replay, e.g. 2026-12-18 15:00:00")
     ap.add_argument("--no-redis", action="store_true")
+    ap.add_argument("--no-cassandra", action="store_true")
     ap.add_argument("--every", type=int, metavar="SECONDS", help="live scoring, repeated until the job is killed")
     args = ap.parse_args()
     if args.as_of and args.every:
@@ -166,13 +172,14 @@ def main() -> None:
     bundle = load_models(spark)
     if not args.every:
         now = datetime.fromisoformat(" ".join(args.as_of)) if args.as_of else utc_now()
-        run(spark, bundle, now, replay=args.as_of is not None, to_redis=not args.no_redis)
+        run(spark, bundle, now, replay=args.as_of is not None, to_redis=not args.no_redis,
+            to_cassandra=not args.no_cassandra)
         spark.stop()
         return
     while True:
         started = time.time()
         try:
-            run(spark, bundle, utc_now(), to_redis=not args.no_redis)
+            run(spark, bundle, utc_now(), to_redis=not args.no_redis, to_cassandra=not args.no_cassandra)
         except Exception as exc:                       # e.g. HDFS restarting: keep going, try again next time
             if spark.sparkContext._jsc.sc().isStopped():
                 raise

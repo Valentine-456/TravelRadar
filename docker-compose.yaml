@@ -1,7 +1,8 @@
 name: travelradar
 
-# Single-node TravelRadar stack: NiFi -> Kafka -> Spark -> Redis (hot) + HDFS/Hive (history).
-# Sized for a Docker Desktop VM with 8 GB of memory. Start with:  docker compose up -d --build
+# Single-node TravelRadar stack: NiFi -> Kafka -> Spark -> Redis (hot) + HDFS/Hive (history) + Cassandra (serving).
+# Give Docker Desktop 16 GB of memory: with the pipeline and the scoring job running, the stack uses about 10 GB.
+# Start with:  docker compose up -d --build
 
 x-hadoop-image: &hadoop-image apache/hive:4.0.1   # multi-arch (amd64 + arm64); ships Hadoop 3.3.6
 
@@ -79,6 +80,34 @@ services:
     networks:
       - travelradar-net
     restart: unless-stopped
+
+  # Serving layer for the batch views (NoSQL, wide-column). Tables: cassandra/schema.cql
+  cassandra:
+    image: cassandra:4.1
+    hostname: cassandra
+    environment:
+      CASSANDRA_CLUSTER_NAME: travelradar
+      MAX_HEAP_SIZE: 768M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    networks:
+      - travelradar-net
+    restart: unless-stopped
+
+  # One-shot: creates the keyspace and tables (idempotent).
+  cassandra-init:
+    image: cassandra:4.1
+    entrypoint: ["/bin/bash", "-c", "until cqlsh cassandra -e 'DESCRIBE KEYSPACES' >/dev/null 2>&1; do sleep 5; done; cqlsh cassandra -f /cassandra/schema.cql && echo 'Cassandra schema ready'"]
+    volumes:
+      - ./cassandra:/cassandra:ro
+    depends_on:
+      - cassandra
+    networks:
+      - travelradar-net
+    restart: "no"
 
   # ---- HDFS (batch layer storage). Same image as Hive, so it runs natively on arm64 and amd64.
   namenode:
@@ -211,6 +240,7 @@ networks:
 volumes:
   kafka_data:
   redis_data:
+  cassandra_data:
   spark_data:
   hdfs_namenode:
   hdfs_datanode:

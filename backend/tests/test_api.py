@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
+from backend.api import history
+from backend.main import app
 from conftest import put_snapshot
 
 PLANE = {"icao24": "4caf28", "callsign": "RYR2KK", "origin_country": "Ireland", "longitude": 6.289,
@@ -230,3 +234,38 @@ def test_forecast_positions(client, redis_db, actual):
     put_snapshot(redis_db, "trains", t + 7200, {"x_1": {**TRAIN, "train_id": "x_1"}})
     assert client.get(f"/api/delays/forecast/{t + 7500}").json()["features"] == []
     actual("12:05 -> [24.5, 60.0], 12:15 -> [25.0, 60.5], 12:30 -> none, old predictions -> none")
+
+
+class FakeRuns:
+    def __init__(self, runs: dict[int, list[dict]]):
+        self.runs = runs
+
+    def train_runs(self, train_number: int, limit: int) -> list[dict]:
+        return self.runs.get(train_number, [])[:limit]
+
+
+def test_train_history(monkeypatch, actual):
+    """FT-API-14: Run history of a train from the serving layer
+    Objective: The train card shows how the same train number ran on earlier days (Cassandra table train_runs).
+    Steps: Serve two stored runs of train 1 (newest first) through a stand-in for Cassandra; GET /api/trains/1/history, /api/trains/1/history?limit=1 and /api/trains/2/history. Repeat with Cassandra unreachable.
+    Expected: both runs in order with camelCase fields; limit 1 gives the newest; an unknown train gives an empty list; unreachable Cassandra gives HTTP 503, not 500."""
+    run = lambda day, final: {"departure_date": day, "train_category": "Long-distance", "first_station": "HKI",
+                              "last_station": "TPE", "arrivals": 5, "late_arrivals": 2, "mean_delay_min": 2.4,
+                              "max_delay_min": 6, "final_delay_min": final}
+    app.dependency_overrides[history.get_runs] = lambda: FakeRuns({1: [run("2026-12-21", 4), run("2026-12-20", 0)]})
+    c = TestClient(app)
+    body = c.get("/api/trains/1/history").json()
+    newest = c.get("/api/trains/1/history?limit=1").json()["runs"]
+    unknown = c.get("/api/trains/2/history").json()
+    app.dependency_overrides.clear()
+
+    def unreachable():
+        raise ConnectionError("no host available")
+    monkeypatch.setattr(history, "_cassandra", unreachable)
+    down = c.get("/api/trains/1/history").status_code
+
+    assert [r["date"] for r in body["runs"]] == ["2026-12-21", "2026-12-20"]
+    assert body["runs"][0] == {"date": "2026-12-21", "category": "Long-distance", "firstStation": "HKI", "lastStation": "TPE",
+                               "arrivals": 5, "lateArrivals": 2, "meanDelay": 2.4, "maxDelay": 6, "finalDelay": 4}
+    assert [r["date"] for r in newest] == ["2026-12-21"] and unknown == {"trainNumber": 2, "runs": []} and down == 503
+    actual(f"{len(body['runs'])} runs newest first; limit 1 -> {newest[0]['date']}; unknown train -> []; Cassandra down -> {down}")

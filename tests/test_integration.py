@@ -10,7 +10,7 @@ import re
 import subprocess
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 import redis
@@ -232,3 +232,43 @@ def test_end_to_end_replay(isolated_namespace, actual):
     assert time.time() - int(planes[0]) < 900
     actual({**counts, "redis planes": r.hlen(f"it:planes:snap:{planes[0]}"),
             "redis ships": r.hlen(f"it:ships:snap:{ships[0]}")})
+
+
+# ---- Cassandra serving layer -----------------------------------------------------------------------
+
+def cqlsh(statement: str | None = None, stdin: str | None = None) -> str:
+    args = ["exec", "-T", "cassandra", "cqlsh"] + (["-e", statement] if statement else [])
+    return compose(*args, stdin=stdin)
+
+
+@pytest.fixture
+def isolated_keyspace():
+    """The tables of cassandra/schema.cql in keyspace travelradar_it; dropped afterwards."""
+    schema = (REPO / "cassandra/schema.cql").read_text()
+    cqlsh(stdin=schema.replace("KEYSPACE IF NOT EXISTS travelradar", "KEYSPACE IF NOT EXISTS travelradar_it")
+          .replace("travelradar.", "travelradar_it."))
+    yield "travelradar_it"
+    cqlsh("DROP KEYSPACE IF EXISTS travelradar_it;")
+
+
+def test_cassandra_serving_layer(isolated_keyspace, actual):
+    """IT-09: Batch views reach the Cassandra serving layer
+    Objective: Cassandra holds the tables of cassandra/schema.cql, and serving_job.py loads the run history of the trains from HDFS into it (isolated keyspace travelradar_it).
+    Steps: 1) DESCRIBE the production keyspace travelradar. 2) Run serving_job.py for the last 7 days up to today (UTC) into travelradar_it. 3) Count the rows; read the runs of one train by its partition key.
+    Expected: tables train_runs, delay_predictions and rail_delay_daily exist; the row count equals the job's output and is above 100; the train's runs come back newest first, none after today."""
+    tables = set(cqlsh("USE travelradar; DESCRIBE TABLES;").split())
+    assert {"train_runs", "delay_predictions", "rail_delay_daily"} <= tables, tables
+    today = datetime.now(timezone.utc).date()
+    days = [(today - timedelta(days=k)).isoformat() for k in range(7)]
+    env = {**os.environ, "CASSANDRA_KEYSPACE": isolated_keyspace, "EXECUTOR_MEMORY": "1g", "CORES": "1"}
+    run = subprocess.run(["./submit.sh", "serving_job.py", *[a for d in days for a in ("--dt", d)]],
+                         cwd=REPO / "spark", env=env, capture_output=True, text=True, timeout=900)
+    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-3000:]
+    loaded = int(re.search(r"train_runs: (\d+) rows", run.stdout).group(1))
+
+    count = int(re.search(r"^\s*(\d+)\s*$", cqlsh(f"SELECT count(*) FROM {isolated_keyspace}.train_runs;"), re.M).group(1))
+    assert count == loaded > 100
+    number = re.search(r"^\s*(\d+)\s*$", cqlsh(f"SELECT train_number FROM {isolated_keyspace}.train_runs LIMIT 1;"), re.M).group(1)
+    dates = re.findall(r"\d{4}-\d{2}-\d{2}", cqlsh(f"SELECT departure_date FROM {isolated_keyspace}.train_runs WHERE train_number = {number};"))
+    assert dates and dates == sorted(dates, reverse=True) and dates[0] <= today.isoformat()
+    actual(f"tables {sorted(tables)}; {loaded} runs loaded for {days[-1]} to {days[0]}; train {number}: {dates}")

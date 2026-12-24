@@ -4,6 +4,8 @@ import os
 KAFKA_BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
+CASSANDRA_HOST = os.environ.get("CASSANDRA_HOST", "cassandra")
+CASSANDRA_KEYSPACE = os.environ.get("CASSANDRA_KEYSPACE", "travelradar")
 
 HDFS_ROOT = os.environ.get("TRAVELRADAR_ROOT", "hdfs://namenode:9000/travelradar")
 RAW_PATH = f"{HDFS_ROOT}/raw/events"            # bronze: every Kafka record, partitioned by topic and dt

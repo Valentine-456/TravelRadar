@@ -19,7 +19,7 @@ fi
 # Forward pipeline settings (see jobs/travelradar/config.py) to the driver and the executors.
 env_flags=""
 conf_flags=""
-for var in TRAVELRADAR_ROOT TOPIC_PREFIX REDIS_PREFIX ARCHIVE_TRIGGER TRAIN_ARCHIVE_TRIGGER HOT_TRIGGER; do
+for var in TRAVELRADAR_ROOT TOPIC_PREFIX REDIS_PREFIX CASSANDRA_KEYSPACE ARCHIVE_TRIGGER TRAIN_ARCHIVE_TRIGGER HOT_TRIGGER; do
   val=$(printenv "$var" || true)
   if [ -n "$val" ]; then
     env_flags="$env_flags -e $var=$val"
@@ -35,5 +35,5 @@ docker compose exec $exec_flags $env_flags spark-master sh -c "mkdir -p /opt/spa
     --conf spark.cores.max=${CORES:-2} \
     --conf spark.jars.ivy=/tmp/.ivy2 \
     --conf spark.executorEnv.PYTHONPATH=/opt/spark/apps/jobs $conf_flags \
-    --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3 \
+    --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3,com.datastax.spark:spark-cassandra-connector_2.12:3.5.1 \
     /opt/spark/apps/jobs/$job $args $log_redirect"

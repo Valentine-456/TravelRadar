@@ -41,14 +41,32 @@ The frontend gets its config from `GET /api/config`.
 
 ## API
 
+Each data endpoint has the same three forms. `{timestamp}` is Unix seconds; the answer is the
+snapshot at that time or the closest earlier one, as GeoJSON with its snapshot time in `time`.
+
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/config` | Frontend config (Mapbox token and style) |
-| `GET /api/flights/timestamps` | `{"timestamps": [...]}`, all minutes with a snapshot (Unix seconds), oldest first |
-| `GET /api/flights/latest` | Newest snapshot as GeoJSON; `time` is its timestamp |
-| `GET /api/flights/{timestamp}` | Snapshot at that minute, or the closest earlier one |
-| `GET /api/ships/timestamps` | Same as flights, for ships (5-minute snapshots) |
-| `GET /api/ships/latest` | Newest ships snapshot as GeoJSON |
-| `GET /api/ships/{timestamp}` | Ships at that time, or the closest earlier snapshot |
+| `GET /api/config` | frontend config (Mapbox token and style) |
+| `GET /api/<kind>/timestamps` | `{"timestamps": [...]}`, every snapshot time, oldest first |
+| `GET /api/<kind>/latest` | newest snapshot |
+| `GET /api/<kind>/{timestamp}` | snapshot for a time slider position |
+| `GET /api/delays/forecast/{timestamp}` | estimated positions of running Finnish trains at a future time, from the newest predictions |
+| `GET /api/trains/{number}/history?limit=10` | earlier runs of a train number, newest first, from Cassandra (`train_runs`); 503 if Cassandra is down |
 
-Data is read from Redis (`planes:*` and `ships:*`), written by the Spark jobs `opensky_job.py` and `aisstream_job.py`.
+| `<kind>` | Snapshot length | Written by |
+| --- | --- | --- |
+| `flights` | 1 min | `spark/jobs/pipeline_job.py` (`travelradar/hot.py`) |
+| `ships` | 5 min | same |
+| `trains` | 1 min | same |
+| `vehicles` | 5 min | same |
+| `weather` | 15 min | same |
+| `delays` | one per scoring run (5 min) | `spark/jobs/score_delay_job.py` |
+
+Snapshots are read from Redis (`<kind>:snaps`, `<kind>:snap:<time>`; flights are stored as `planes:*`),
+the train history from Cassandra (`CASSANDRA_HOST`, default `localhost:9042`).
+
+## Tests
+
+```bash
+uv run pytest
+```
