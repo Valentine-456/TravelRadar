@@ -1,7 +1,8 @@
 """Builds the MS3 deliverables (HTML -> PDF with headless Chrome): report, presentation, tests.
 
     python3 deliverables/MS3/build.py
-Every number comes from ml/data/models/*.json, ml/data/dataset_inventory.csv or tests/reports/test_cases.csv.
+Every number comes from ml/data/models/*.json, ml/data/dataset_inventory.csv or tests/reports/test_cases.csv,
+except the Cassandra row counts (CS_RUNS, CS_DAYS), which were read with cqlsh.
 """
 import csv, html, json, subprocess, tempfile
 from pathlib import Path
@@ -22,6 +23,7 @@ LV = load("live_accuracy")
 _fresh = lambda after: [r for r in LV["freshness"] if (r["run"] >= "2026-12-21 11:55") == after]      # 2-minute archive since then
 STALE = [100 * sum(r["already_arrived"] for r in _fresh(a)) / max(1, sum(r["predictions"] for r in _fresh(a))) for a in (False, True)]
 LVC = LV["categories"]
+CS_RUNS, CS_DAYS = 70980, 62      # Cassandra train_runs after serving_job.py --all (24 Dec 2026: 22 Oct to 22 Dec)
 INV = {r["table"]: r for r in csv.DictReader(open(REPO / "ml/data/dataset_inventory.csv"))}
 CASES = list(csv.DictReader(open(REPO / "tests/reports/test_cases.csv")))
 BEST, BESTC = "hgb", "hgb"      # models used by score_delay_job.py
@@ -121,16 +123,20 @@ def architecture():
           box(660, 330, 150, 60, "score_delay_job\nrunning trains", size=10),
           box(830, 330, 145, 60, "eda_extract_job\nexport to ml/data", size=10),
           box(660, 402, 315, 40, "Python (ml/): EDA notebook, River online models,\nanomaly detection", size=10),
-          box(320, 485, 150, 56, "Apache Hive\nSQL over HDFS", store, size=10), box(520, 485, 170, 56, "FastAPI\n/api/... and /api/delays", size=10),
-          box(740, 485, 110, 56, "React + Mapbox\nmap", size=10), box(870, 485, 110, 56, "Route finder,\nTrip Watch, LLM", plan, "#888", 9.5)]
+          box(300, 485, 120, 56, "Apache Hive\nSQL over HDFS", store, size=10),
+          box(440, 485, 130, 56, "Cassandra (new)\ntrain runs, predictions,\ndaily views", store, size=9.5),
+          box(600, 485, 140, 56, "FastAPI\n/api/... and /api/delays", size=10),
+          box(770, 485, 110, 56, "React + Mapbox\nmap", size=10), box(895, 485, 90, 56, "Route finder,\nTrip Watch, LLM", plan, "#888", 9)]
     s += [ar((140, 65), (165, 65)), ar((212, 90), (212, 110)), ar((260, 125), (320, 80)), ar((260, 140), (320, 200)),
           ar((140, 240), (320, 270)), ar((550, 75), (640, 75)), ar((490, 205), (560, 205)), ar((490, 270), (560, 270)),
           ar((730, 205), (800, 205)), ar((580, 295), (580, 312), (395, 312), (395, 330)), ar((600, 295), (565, 330)),
           ar((700, 295), (725, 330)), ar((725, 285), (890, 330)), ar((890, 390), (890, 402)),
           ar((810, 345), (820, 345), (820, 135), (760, 135), (760, 105)),
-          ar((560, 290), (505, 290), (505, 318), (305, 318), (305, 505), (320, 505)),
-          ar((690, 105), (690, 120), (985, 120), (985, 470), (605, 470), (605, 485)), ar((690, 513), (740, 513)), ar((850, 513), (870, 513), dash="4,3")]
-    s.append('<text x="10" y="585" font-size="10" fill="#555">New in MS3: features/, models/, features_job, train_delay_job, score_delay_job, eda_extract_job, the ml/ modules and /api/delays. Grey: planned (MS4).</text></svg>')
+          ar((560, 290), (505, 290), (505, 318), (295, 318), (295, 505), (300, 505)),
+          ar((295, 455), (505, 455), (505, 485)), ar((570, 513), (600, 513)),
+          ar((690, 105), (690, 120), (985, 120), (985, 470), (670, 470), (670, 485)), ar((740, 513), (770, 513)), ar((880, 513), (895, 513), dash="4,3")]
+    s.append('<text x="511" y="476" font-size="9.5" fill="#333">serving_job</text>')
+    s.append('<text x="10" y="585" font-size="10" fill="#555">New in MS3: features/, models/, features_job, train_delay_job, score_delay_job, eda_extract_job, the ml/ modules, /api/delays and the Cassandra serving layer. Grey: planned (MS4).</text></svg>')
     return "".join(s)
 
 
@@ -215,6 +221,7 @@ def report():
  ("Spark image", "No Python ML libraries", "numpy, pandas and scikit-learn added", "Required by Spark MLlib and by the scoring job."),
  ("Entur flow in NiFi", "Schema inferred from each response", "Explicit schema", "A response has grown to 2 MB. Inference fails above 1 MB, without an error message, so no vehicles arrived."),
  ("Archive interval", "10 minutes for all tables", "2 minutes for cleaned train arrivals, 10 minutes for the rest", "Predictions start from the archived arrivals. With 10 minutes, many were for stops the train had already reached."),
+ ("Long-term NoSQL store", "Redis only, last 24 hours", "Cassandra serving layer for train runs, predictions and daily statistics", "The dashboard needs long-term results by key. A Hive query takes seconds, a Cassandra lookup about 2 ms."),
  ("OpenSky and AIS flows, API", "Published every 30 s, at most 500 records at a time", "Published every second; the API fills a new snapshot from the previous one", "One poll was spread over several snapshots and most aircraft disappeared from the map every other minute."),
 ])}
 
@@ -232,7 +239,8 @@ def report():
 
 <h2>3. System architecture</h2>
 <figure>{architecture()}<figcaption>Figure 7. Complete system architecture (Lambda).</figcaption></figure>
-<p><b>Acquisition.</b> NiFi collects the live feeds and publishes them to Kafka. <b>Speed layer.</b> Spark Structured Streaming writes map snapshots to Redis every 10 seconds. <b>Batch layer.</b> The raw records on HDFS are the master dataset; Spark jobs load history and compute views with the same parsers as the stream. <b>ML layer (new).</b> <code>features_job</code> builds the feature table, <code>train_delay_job</code> trains the Spark models, <code>train_delay_hgb.py</code> trains the scikit-learn models used in operation (stored on HDFS), and <code>score_delay_job</code> applies them to all running trains and writes the result to HDFS and Redis. <b>Serving.</b> FastAPI reads Redis, including the new <code>/api/delays</code>; Hive gives SQL access to the tables, including <code>delay_predictions</code>.</p>
+<p>NiFi collects the live feeds and publishes them to Kafka. In the speed layer, Spark Structured Streaming writes map snapshots to Redis every 10 seconds. In the batch layer, the raw records on HDFS are the master dataset, and Spark jobs load history and compute views with the same parsers as the stream. MS3 adds the ML jobs: <code>features_job</code> builds the feature table, <code>train_delay_job</code> trains the Spark models, <code>train_delay_hgb.py</code> trains the scikit-learn models used in operation (stored on HDFS), and <code>score_delay_job</code> applies them to all running trains and writes the result to HDFS, Redis and Cassandra.</p>
+<p>FastAPI serves the dashboard from two NoSQL stores. Redis (key-value, in memory) holds the snapshots of the last 24 hours, including the predictions behind <code>/api/delays</code>. Cassandra (wide-column) holds the long-term results of the batch layer: <code>serving_job</code> loads the run history of every train (<code>train_runs</code>, {CS_RUNS:,} rows for {CS_DAYS} days) and the daily delay statistics from HDFS, and <code>score_delay_job</code> adds every scoring run (<code>delay_predictions</code>). Each Cassandra table is partitioned by the key its query uses: train number, day or train category. Reading the last runs of a train takes about 2 ms; the same question through Hive took 4 to 9 seconds, because every Hive query starts a Tez job. The train card on the map reads these runs through <code>/api/trains/{{number}}/history</code>. Hive gives SQL access to every table on HDFS, which remains the master dataset, so each Cassandra table can be rebuilt from it.</p>
 <p>Training and scoring call the same function, <code>build_pairs</code>. An automated test checks that a running train gets exactly the features it would have had in training. The scoring job repeats every 5 minutes next to the streaming pipeline. Every run is kept in <code>delay_predictions</code>, and <code>live_accuracy_job</code> compares the stored predictions with the arrivals measured later.</p>
 
 <h2>4. Data preprocessing</h2>
@@ -310,13 +318,14 @@ def report():
  ("Norwegian delay model and transfer from Finland; Swedish and German feeds", "MS4, if time allows"),
  ("Show anomalies on the map; check a sample of real alerts by hand", "MS4"),
  ("Route finder, Trip Watch, alerts and LLM question interface", "MS4 (the route finder prototype was planned for MS3)"),
+ ("Run serving_job.py every day automatically (it is started by hand now)", "MS4"),
  ("Longer test under load, final documentation", "MS4")])}
 <p>The scope of MS4 is large, so the route finder and Trip Watch come first. The live test covers about two hours on one day and the evaluation 13 days in December, so we do not know yet how the models behave in other seasons.</p>
 
 <h2>7. Team contributions</h2>
 {table(["Member", "Contributions"], [
  ("Valentyn Bondarenko", "Exploratory data analysis notebook, export job from HDFS, dashboard and API layers for Finnish trains, Norwegian transit and weather"),
- ("Ljubomir Kolev", "60-day history load, feature engineering, offline and online models, anomaly detection, scoring job and API, tests, report and presentation; on the dashboard: moving vehicles with the time slider, detail cards, predicted train delays and the 4-hour forecast"),
+ ("Ljubomir Kolev", "60-day history load, feature engineering, offline and online models, anomaly detection, scoring job and API, Cassandra serving layer, tests, report and presentation; on the dashboard: moving vehicles with the time slider, detail cards, predicted train delays and the 4-hour forecast"),
  ("Mohammed Zaid Shaikh", "MS2 work that MS3 builds on: the first HDFS setup and folder layout, and the first Spark jobs that write to both Redis and HDFS. MS3 keeps its history, features, models and predictions on HDFS")])}
 
 <h2>8. Use of GenAI tools</h2>
@@ -333,12 +342,12 @@ def tests():
     cnt = lambda rs, x: sum(r["result"] == x for r in rs)
     tag = lambda p: f"<span class='{'pass' if p else 'fail'}'>{'PASS' if p else 'FAIL'}</span>"
     kind = {"PASS": "pass", "FAIL": "fail", "SKIPPED": "skip"}
-    new = ("FE", "ML", "SC", "ON", "AN", "EDA")
+    new = ("FE", "ML", "SC", "ON", "AN", "EDA", "CS")
     out = f"""<h1>Nordic Travel Radar: MS3 test documentation</h1>
 <div class="meta">Team {TEAM} · {MEMBERS}<br>Generated from the test runs. Command: <code>./run_tests.sh</code></div>
 <h2>1. Summary</h2>{table(["Suite", "Tests", "Passed", "Failed", "Skipped"], [(esc(s), len(rs), cnt(rs, 'PASS'), cnt(rs, 'FAIL'), cnt(rs, 'SKIPPED')) for s, rs in suites.items()] + [("Model evaluation (section 2)", len(cr), ok, len(cr) - ok, 0)])}
 <p>Functional tests (FT) and quality tests (QT) check the software. Model evaluation tests (ME) compare the trained models with the targets on days that were not used for training. A failed ME test means that the model missed its target; the software can still be correct.</p>
-<p>The integration tests ran on 21 December 2026 on the complete stack with all live feeds. The live test found two errors in the acquisition layer, both corrected and covered by new tests: Entur data did not arrive (FT-NF-08), and new map snapshots were almost empty (FT-API-11).</p>
+<p>The integration tests ran on 21 December 2026 on the complete stack with all live feeds, and again on 24 December after the Cassandra serving layer was added. The live test on 21 December found two errors in the acquisition layer, both corrected and covered by new tests: Entur data did not arrive (FT-NF-08), and new map snapshots were almost empty (FT-API-11).</p>
 <h2>2. Evaluation of the machine learning models</h2>
 <p>Test days: {' to '.join(M['split']['test'])}. Models and thresholds were chosen on earlier days.</p>
 {table(["ID", "Objective", "Steps", "Expected result", "Actual result", "Result"], [(f"<b>{c[0]}</b>", esc(c[1]), esc(c[2]), esc(c[3]), esc(c[4]), tag(c[5])) for c in cr])}
@@ -347,11 +356,11 @@ def tests():
 <h3>Online models: MAE in minutes</h3>{horizon_table(["persistence", *ONLINE], online)}
 <h3>Anomaly detection</h3>{anomaly_table()}
 {fig(MOD + '/fig07_mae_by_horizon.png', 'Regression error by horizon (ME-RG)')}{fig(MOD + '/fig09_classification.png', 'Classification and calibration (ME-CL)')}
-<h2>3. Scoring check on the running stack</h2>
-{table(["Objective", "Steps", "Expected result", "Actual result", "Result"], [("Predictions flow from HDFS through Spark and Redis to the API", "Run score_delay_job.py --as-of 2026-12-18 14:00:00, start the API, GET /api/delays/latest", "Every scored train is returned by the API", "79 running trains, 295 predictions (66 alerts with the first Spark models, 88 with the final models); API returned 79 trains", tag(True)), ("The scoring job works on live data next to the pipeline", "Start all feeds and pipeline_job.py, run score_delay_job.py, GET /api/delays/latest", "Every scored train is returned by the API", "67 running trains, 247 predictions, 64 alerts; API returned 67 trains", tag(True)), ("The dashboard shows live data and predictions", "Open the dashboard in Chrome (automated); click one object of each layer; drag the time slider into the past and one hour ahead", "Positions change while dragging, every click opens a card, predicted stops are shown", "A card opened for plane, ship, train, bus and weather; 27 trains shown one hour ahead (screenshot below)", tag(True)), ("Live predictions are better than persistence", "Keep every scoring run; run live_accuracy_job.py for 21 December; compare with the arrivals measured later", "MAE below persistence for both train categories", "; ".join(f"{c}: {LVC[c]['mae_model']:.2f} vs {LVC[c]['mae_persistence']:.2f} min (n = {LVC[c]['n']})" for c in (LD, CO)) + f"; {LV['runs']} scoring runs", tag(all(v["mae_model"] < v["mae_persistence"] for v in LVC.values()))), ("Predictions start from recent arrivals", "Count predictions for stops the train had already reached, before and after the 2-minute archive", "Lower share after the change", f"{STALE[0]:.0f} % before, {STALE[1]:.0f} % after", tag(STALE[1] < STALE[0]))])}
+<h2>3. Checks on the running stack</h2>
+{table(["Objective", "Steps", "Expected result", "Actual result", "Result"], [("Predictions flow from HDFS through Spark and Redis to the API", "Run score_delay_job.py --as-of 2026-12-18 14:00:00, start the API, GET /api/delays/latest", "Every scored train is returned by the API", "79 running trains, 295 predictions (66 alerts with the first Spark models, 88 with the final models); API returned 79 trains", tag(True)), ("The scoring job works on live data next to the pipeline", "Start all feeds and pipeline_job.py, run score_delay_job.py, GET /api/delays/latest", "Every scored train is returned by the API", "67 running trains, 247 predictions, 64 alerts; API returned 67 trains", tag(True)), ("The dashboard shows live data and predictions", "Open the dashboard in Chrome (automated); click one object of each layer; drag the time slider into the past and one hour ahead", "Positions change while dragging, every click opens a card, predicted stops are shown", "A card opened for plane, ship, train, bus and weather; 27 trains shown one hour ahead (screenshot below)", tag(True)), ("Live predictions are better than persistence", "Keep every scoring run; run live_accuracy_job.py for 21 December; compare with the arrivals measured later", "MAE below persistence for both train categories", "; ".join(f"{c}: {LVC[c]['mae_model']:.2f} vs {LVC[c]['mae_persistence']:.2f} min (n = {LVC[c]['n']})" for c in (LD, CO)) + f"; {LV['runs']} scoring runs", tag(all(v["mae_model"] < v["mae_persistence"] for v in LVC.values()))), ("Predictions start from recent arrivals", "Count predictions for stops the train had already reached, before and after the 2-minute archive", "Lower share after the change", f"{STALE[0]:.0f} % before, {STALE[1]:.0f} % after", tag(STALE[1] < STALE[0])), ("Long-term results reach Cassandra and the train card", "Run serving_job.py --all and score_delay_job.py --as-of 2026-12-18 14:00:00; GET /api/trains/{number}/history for every train on the live map (24 December)", "Runs and predictions are stored; passenger trains on the map get their earlier runs", f"{CS_RUNS:,} runs for {CS_DAYS} days; 295 predictions for the replayed moment; 91 of 132 trains on the map had stored runs (the rest are cargo trains or have no history)", tag(True))])}
 {fig(DASH + '/prediction_map.png', 'Dashboard one hour ahead')}
 """
-    part = lambda r: r["id"].split("-")[1] in new or r["id"] in ("FT-API-10", "FT-API-11", "FT-API-12", "FT-API-13", "FT-NF-08") or r["id"].startswith("FT-API-10")
+    part = lambda r: r["id"].split("-")[1] in new or r["id"] in ("FT-API-10", "FT-API-11", "FT-API-12", "FT-API-13", "FT-API-14", "FT-NF-08", "IT-09")
     for title, sel in (("4. New and extended tests in MS3", part), ("5. Regression tests of the existing features", lambda r: not part(r))):
         out += f"<h2>{title}</h2>"
         for s, rs in suites.items():
@@ -375,7 +384,7 @@ section img { display: block; max-width: 100%; max-height: 84mm; margin: 0 auto 
     p, b = cls("persistence"), cls(BESTC); cr = criteria()
     failed = [c for c in cr if not c[-1]]
     pages = [
-        ("What we did in MS3", ul("Loaded 60 days of Finnish rail history and two years of weather", f"Built {int(INV['delay_pairs']['rows']) / 1e6:.2f} million training examples with 24 features in Spark", "Trained offline models (Spark MLlib, scikit-learn) and online models (River)", "Added anomaly detection for aircraft and ships", "Predicted delays of running trains on the map, renewed every 5 minutes", "The map now also shows Finnish trains, Norwegian transit and weather", "Moved to MS4: route finder prototype, Norwegian delay model, online model in the live job")),
+        ("What we did in MS3", ul("Loaded 60 days of Finnish rail history and two years of weather", f"Built {int(INV['delay_pairs']['rows']) / 1e6:.2f} million training examples with 24 features in Spark", "Trained offline models (Spark MLlib, scikit-learn) and online models (River)", "Added anomaly detection for aircraft and ships", "Predicted delays of running trains on the map, renewed every 5 minutes", "The map now also shows Finnish trains, Norwegian transit and weather", "Cassandra stores long-term results; train cards show earlier runs", "Moved to MS4: route finder prototype, Norwegian delay model, online model in the live job")),
         ("System architecture", architecture()),
         ("Long-distance trains are late four times as often", f'<img src="{EDA}/fig03_rail_delays.png">' + ul("At least 3 min late: 5.7 % of commuter and 23.6 % of long-distance arrivals", "Most trains are on time, so accuracy says little; we report F1")),
         ("Simple forecasts are hard to beat", f'<img src="{EDA}/fig05_ml_baselines_and_corr.png">' + ul("Persistence (the delay stays the same) is strong for the next stop, weaker further ahead", "For long-distance trains it becomes worse than assuming no delay from about five stops ahead", "Our model starts from the current delay and predicts how it will change")),
