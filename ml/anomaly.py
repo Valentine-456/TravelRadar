@@ -3,8 +3,8 @@
     cd ml && uv run python anomaly.py
 
 OpenSky and AIS have no labels. We train on the earlier 70 % of each stream, inject known anomalies
-into 2 % of the later 30 %, in five independent runs (into the raw columns, before the features are computed) and measure how
-many are found. The alert threshold is the 99th percentile of the training scores: an alert budget of
+into 2 % of the later 30 % and measure how many are found. The anomalies go into the raw columns,
+before the features are computed; the injection is repeated five times with different seeds. The alert threshold is the 99th percentile of the training scores: an alert budget of
 about 1 % of normal traffic, chosen without looking at the injected labels.
 
 Real anomalies in the test part are unlabelled and count as false positives, so precision is a lower

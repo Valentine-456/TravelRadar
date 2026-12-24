@@ -18,7 +18,8 @@ of the normal stack (`docker compose up -d`). It uses the `apache/hive:4.0.1` im
 ├── batch/raw/source=<archive>/dt=...            raw history downloads
 ├── batch/<table>/dt=...                         history in the cleaned schema
 ├── views/<view>/dt=...                          gold: batch views
-├── models/                                      MS3+
+├── features/delay_pairs/dt=...                  delay feature table (features_job.py)
+├── models/                                      Spark ML pipelines and the scikit-learn bundle
 └── checkpoints/<query>/                         Spark streaming checkpoints (exactly-once)
 ```
 

@@ -24,7 +24,7 @@ from travelradar.sources import ais, digitraffic_locations, entur, opensky, weat
 FLIGHT_BUCKET_SECONDS = 60
 SHIP_BUCKET_SECONDS = 5 * 60    # ships move slowly
 TRAIN_BUCKET_SECONDS = 60
-VEHICLE_BUCKET_SECONDS = 5 * 60 # ~4k Norwegian vehicles: 5-min buckets fit comfortably in 512 MB Redis
+VEHICLE_BUCKET_SECONDS = 5 * 60  # about 4,000 Norwegian vehicles: 1-minute buckets would need 5x the Redis memory
 WEATHER_BUCKET_SECONDS = 15 * 60
 
 FLIGHT_FIELDS = ["icao24", "callsign", "origin_country", "longitude", "latitude", "altitude",

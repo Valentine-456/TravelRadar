@@ -17,7 +17,7 @@ DIRS=(
   /travelradar/cleaned        # silver: parsed, typed, validated events
   /travelradar/batch          # batch acquisitions (history backfills)
   /travelradar/views          # gold: batch views computed from raw + batch
-  /travelradar/models         # MS3+: model artefacts
+  /travelradar/models         # trained models
   /travelradar/checkpoints    # Spark streaming checkpoints
   /travelradar/warehouse      # Hive managed tables (unused: all our tables are external)
 )

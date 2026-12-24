@@ -3,7 +3,7 @@
 HiveServer2 with an embedded metastore: the SQL catalog over the Parquet files on HDFS.
 
 - JDBC: `jdbc:hive2://localhost:10000/travelradar`, web UI http://localhost:10002
-- `tables.sql` / `repair.sql` are **generated** from the Spark parsers (`spark/gen_hive_ddl.sh`);
+- `tables.sql` / `repair.sql` are generated from the Spark parsers (`spark/gen_hive_ddl.sh`);
   a unit test fails if they are out of date
 - `start-hive.sh` starts HiveServer2, recreates all tables from `tables.sql`, then runs `repair.sql`
   (`MSCK REPAIR TABLE ... SYNC PARTITIONS`) every `HIVE_SYNC_INTERVAL` seconds (300) so new `dt`

@@ -4,16 +4,19 @@ Per source (see travelradar/sources):
     raw_<source>        Kafka -> HDFS raw/events/topic=<topic>/dt=...      (bronze, 10 min)
     cleaned_<table>     Kafka -> parse, validate, de-duplicate -> HDFS cleaned/<table>/dt=...
                                                                              (silver, 10 min; train arrivals 2 min)
-and for the map:
-    hot_planes          opensky -> Redis planes:*   (10 s)
-    hot_ships           ais     -> Redis ships:*    (10 s)
+and for the map (10 s):
+    hot_planes          opensky                 -> Redis planes:*
+    hot_ships           ais                     -> Redis ships:*
+    hot_trains          digitraffic_locations   -> Redis trains:*
+    hot_vehicles        entur                   -> Redis vehicles:*
+    hot_weather         weather                 -> Redis weather:*
 
     ./submit.sh -d pipeline_job.py                     # all sources
     ./submit.sh -d pipeline_job.py opensky ais         # a subset
     ./submit.sh -d pipeline_job.py --no-hot weather    # archive only
     ./submit.sh pipeline_job.py --once                 # process what is in Kafka now, then stop
 
-One application instead of one per source keeps the memory use within an 8 GB Docker VM.
+One application instead of one per source saves memory: it needs one driver and one executor in total.
 """
 import argparse
 

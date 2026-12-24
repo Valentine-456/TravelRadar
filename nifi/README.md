@@ -18,14 +18,15 @@ as JSON so they are versioned in git.
 
 All publishers retry on failure (failure loops back) instead of dropping records.
 
-Notes:
-- **Keys.** NiFi 2.0.0 `PublishKafka` ignores `Kafka Key` / `kafka.key` with the `USE_VALUE` strategy
-  and can only key by a *string* record field. Entur and Digitraffic therefore publish in record mode
-  (`JsonTreeReader` → one Kafka message per record); Digitraffic adds the string field `trainKey` with
-  a Jolt step first. OpenSky (bare arrays) and AIS (nested MMSI) are unkeyed; the Spark processing does
-  not rely on per-key order (de-duplication and snapshots use event time).
-- **Record mode for Entur** reads the whole 2 MB response as ~4,000 records without creating one
-  FlowFile per vehicle.
+NiFi 2.0.0 `PublishKafka` ignores `Kafka Key` / `kafka.key` with the `USE_VALUE` strategy and can
+only key by a string record field. Entur and Digitraffic therefore publish in record mode
+(`JsonTreeReader`, one Kafka message per record); Digitraffic first adds the string field `trainKey`
+with a Jolt step. OpenSky (bare arrays) and AIS (nested MMSI) are unkeyed. The Spark processing does
+not rely on per-key order, because de-duplication and snapshots use event time.
+
+Record mode also lets the Entur flow read the whole 2 MB response as about 4,000 records without
+creating one FlowFile per vehicle. Its JSON reader has an explicit schema: NiFi infers a schema by
+reading at most 1 MB ahead, and inference failed without an error message once the response grew past it.
 
 ## Deploy
 
@@ -43,9 +44,10 @@ After creating or changing `nifi/.env`: `docker compose up -d nifi`, then `pytho
 
 Git only sees what you export, so the canvas and this folder are not synced automatically.
 
-- **Push:** edit in NiFi → right-click the group → **Download flow definition** → **With external
-  services** → overwrite the file here → `cd tests && uv run pytest` (flow checks) → commit
-- **Pull:** `git pull` → `python3 nifi/deploy.py --replace <Group>`
-- One person edits a flow at a time, because the JSON is hard to merge.
+- To save a change: edit the flow in NiFi, right-click the group, choose "Download flow definition",
+  then "With external services", overwrite the file here, run the flow checks (`cd tests && uv run pytest`)
+  and commit.
+- To load someone else's change: `git pull`, then `python3 nifi/deploy.py --replace <Group>`.
+- Only one person should edit a flow at a time, because the JSON is hard to merge.
 
 `ExampleProcessGroup.json` is the original tutorial flow and is not deployed.
