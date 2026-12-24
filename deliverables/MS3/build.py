@@ -207,7 +207,7 @@ def report():
     return f"""
 <h1>Nordic Travel Radar: Milestone 3 report</h1>
 <div class="meta">Big Data Analytics · Team {TEAM} ({MEMBERS})<br>Analytical module · December 2026 · https://github.com/Valentine-456/TravelRadar</div>
-<p><b>Summary.</b> We built the analytical module on the MS2 platform: a feature table of {n_('delay_pairs')} examples, offline models in Spark MLlib and scikit-learn, online models in River, anomaly detection for aircraft and ships, and a scoring job that serves predictions through the API. The chosen model has a lower error than persistence (the forecast that the delay stays the same) at every horizon. Three stops ahead, its mean error for long-distance trains is {reg(BEST, LD, 3):.2f} min, against {reg('persistence', LD, 3):.2f}. The late-arrival classifier raises F1 from {p['f1']:.2f} to {b['f1']:.2f}.</p>
+<p><b>Summary.</b> We built the analytical module on the MS2 platform: a feature table of {n_('delay_pairs')} examples, offline models in Spark MLlib and scikit-learn, online models in River, anomaly detection for aircraft and ships, and a scoring job that serves predictions through the API. Long-term results (the run history of every train, every scoring run and the daily delay statistics) are stored in Cassandra, a NoSQL serving layer that the dashboard reads directly. The chosen model has a lower error than persistence (the forecast that the delay stays the same) at every horizon. Three stops ahead, its mean error for long-distance trains is {reg(BEST, LD, 3):.2f} min, against {reg('persistence', LD, 3):.2f}. The late-arrival classifier raises F1 from {p['f1']:.2f} to {b['f1']:.2f}.</p>
 
 <h2>1. Updates to the MS2 report</h2>
 {table(["Topic", "MS2", "MS3", "Justification"], [
@@ -329,7 +329,7 @@ def report():
  ("Mohammed Zaid Shaikh", "MS2 work that MS3 builds on: the first HDFS setup and folder layout, and the first Spark jobs that write to both Redis and HDFS. MS3 keeps its history, features, models and predictions on HDFS")])}
 
 <h2>8. Use of GenAI tools</h2>
-<p>We used a generative AI coding assistant extensively in MS3. It drafted most of the code for the features, models, scoring, tests and new dashboard functions, helped with loading and processing the data, ran experiments, and drafted this report, the presentation and the test documentation. The team set the goals, decided what to build and is responsible for the result. The product itself does not use an LLM yet.</p>
+<p>We used a generative AI coding assistant in MS3. It helped in generating some of the boilerplate code for the features, models, scoring, and tests, helped with scraping and processing the data, ran experiments, and drafted this report, the presentation and the test documentation. The team set the goals, defined the project structure, the data flow and all of the decisions on how the projects should be developed and planned. The product itself does not use an LLM.</p>
 <p class="small">Data: Fintraffic / digitraffic.fi (CC BY 4.0), Entur (NLOD), Open-Meteo (CC BY 4.0), OpenSky Network, AISStream.</p>
 """
 
